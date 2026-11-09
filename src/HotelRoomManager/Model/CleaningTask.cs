@@ -2,8 +2,8 @@ namespace HotelRoomManager.Model;
 
 /// <summary>
 /// The cleaning of a room after a guest has checked out.
-/// The methods that change a task are internal: they are called by <see cref="Room"/>,
-/// which checks the rules first.
+/// The methods that change a task are internal: they are called by <see cref="Room"/> and
+/// <see cref="WorkQueue"/>, which check the rules first.
 /// </summary>
 public class CleaningTask : IComparable<CleaningTask>
 {
@@ -15,6 +15,9 @@ public class CleaningTask : IComparable<CleaningTask>
 
     /// <summary>Who cleans the room, or null while nobody is assigned.</summary>
     public Housekeeper? Housekeeper { get; private set; }
+
+    /// <summary>The place among the housekeeper's waiting tasks (1 = first); null when not waiting in a queue.</summary>
+    public int? QueuePosition { get; private set; }
 
     /// <summary>How long the cleaning is expected to take; stored in the database as minutes.</summary>
     public int EstimateMinutes { get; private set; }
@@ -106,6 +109,7 @@ public class CleaningTask : IComparable<CleaningTask>
     internal void AssignTo(Housekeeper? housekeeper)
     {
         Housekeeper = housekeeper;
+        QueuePosition = null;
     }
 
     internal void SetPriority(TaskPriority priority)
@@ -113,9 +117,15 @@ public class CleaningTask : IComparable<CleaningTask>
         Priority = priority;
     }
 
+    internal void SetQueuePosition(int position)
+    {
+        QueuePosition = position;
+    }
+
     internal void MarkStarted(DateTime now)
     {
         StartedAt = now;
+        QueuePosition = null;
     }
 
     internal void MarkFinished(DateTime now)
