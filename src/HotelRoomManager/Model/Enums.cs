@@ -47,6 +47,25 @@ public enum TaskPriority
     Urgent = 2,
 }
 
+/// <summary>The points every quality inspection checks.</summary>
+public enum InspectionCriterion
+{
+    [Label("Bathroom")]
+    Bathroom,
+
+    [Label("Bed and linen")]
+    Bedding,
+
+    [Label("Floors and surfaces")]
+    Floors,
+
+    [Label("Amenities and minibar")]
+    Amenities,
+
+    [Label("Overall condition")]
+    OverallCondition,
+}
+
 /// <summary>The kinds of operations written to the history.</summary>
 public enum OperationType
 {
@@ -76,4 +95,10 @@ public enum OperationType
 
     [Label("Cleaning finished")]
     CleaningFinished,
+
+    [Label("Inspection passed")]
+    InspectionApproved,
+
+    [Label("Inspection failed")]
+    InspectionRejected,
 }

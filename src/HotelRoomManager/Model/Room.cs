@@ -166,7 +166,7 @@ public class Room
 
         task.MarkStarted(now);
         Status = RoomStatus.Cleaning;
-        Record(by, OperationType.CleaningStarted, "Cleaning started.", now);
+        Record(by, OperationType.CleaningStarted, task.IsRework ? "Re-cleaning started." : "Cleaning started.", now);
     }
 
     /// <summary>Marks the cleaning as done, which hands the room over to quality control in the same step.</summary>
@@ -180,7 +180,47 @@ public class Room
         Record(by, OperationType.CleaningFinished, "Cleaning finished; handed over to quality control.", now);
     }
 
+    // ----- Inspector -----
+
+    /// <summary>Records a passed inspection; the room becomes ready for check-in.</summary>
+    public void Approve(Inspector by, List<ChecklistItem> checklist, string? notes, DateTime now)
+    {
+        RequireStatus("inspect", RoomStatus.AwaitingInspection);
+        CleaningTask task = RequireOpenTask("inspect");
+
+        Inspection inspection = new Inspection(by, checklist, true, null, notes, now);
+        task.Close(inspection, now);
+        Status = RoomStatus.Ready;
+        Record(by, OperationType.InspectionApproved, WithNotes("Approved; ready for check-in.", inspection.Notes), now);
+    }
+
+    /// <summary>
+    /// Records a failed inspection and sends the room back to the housekeeper who cleaned it.
+    /// Returns the new re-cleaning task that replaces the rejected one.
+    /// </summary>
+    public CleaningTask Reject(Inspector by, List<ChecklistItem> checklist, string justification, string? notes, DateTime now)
+    {
+        RequireStatus("inspect", RoomStatus.AwaitingInspection);
+        CleaningTask task = RequireOpenTask("inspect");
+
+        Inspection inspection = new Inspection(by, checklist, false, justification, notes, now);
+        string failed = string.Join(", ", inspection.GetFailedCriteria().Select(criterion => EnumLabels.Get(criterion)));
+        string reason = WithNotes($"{inspection.Justification} (failed: {failed})", inspection.Notes);
+
+        task.Close(inspection, now);
+        CleaningTask rework = new CleaningTask(task, reason, now);
+        tasks.Add(rework);
+        Status = RoomStatus.NeedsRecleaning;
+        Record(by, OperationType.InspectionRejected, $"Sent back for re-cleaning: {reason}", now);
+        return rework;
+    }
+
     // ----- Helpers -----
+
+    private static string WithNotes(string text, string? notes)
+    {
+        return notes == null ? text : $"{text} Notes: {notes}";
+    }
 
     private void RequireStatus(string operation, params RoomStatus[] allowed)
     {
