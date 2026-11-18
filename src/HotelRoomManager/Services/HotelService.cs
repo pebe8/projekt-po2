@@ -178,6 +178,64 @@ public class HotelService : IDisposable
         return GetQueue(task.Housekeeper).Forecast(DateTime.Now).FirstOrDefault(forecast => forecast.Task == task);
     }
 
+    /// <summary>True when the room is unlikely to be ready by the planned check-in.</summary>
+    public bool IsAtRisk(Room room)
+    {
+        CleaningTask? task = room.OpenTask;
+        if (task == null || room.PlannedCheckInAt == null)
+        {
+            return false;
+        }
+
+        DateTime now = DateTime.Now;
+        TaskForecast? forecast = GetForecast(room);
+
+        if (forecast != null)
+        {
+            return forecast.IsAtRisk;
+        }
+
+        if (task.IsWaiting)
+        {
+            // Nobody is on it yet: at risk if it could not be done in time even when started now.
+            return now + task.Estimate > room.PlannedCheckInAt;
+        }
+
+        // Cleaned, but not yet approved by the inspector.
+        return now > room.PlannedCheckInAt;
+    }
+
+    /// <summary>The cleanings the housekeeper finished today, newest first.</summary>
+    public List<CleaningTask> GetFinishedToday(Housekeeper housekeeper)
+    {
+        return Rooms
+            .SelectMany(room => room.Tasks)
+            .Where(task => task.Housekeeper == housekeeper && task.FinishedAt >= DateTime.Today)
+            .OrderByDescending(task => task.FinishedAt)
+            .ToList();
+    }
+
+    /// <summary>Rooms waiting for the inspector, most pressing first (the same order as in the cleaning queues).</summary>
+    public List<Room> GetRoomsAwaitingInspection()
+    {
+        return Rooms
+            .Where(room => room.Status == RoomStatus.AwaitingInspection)
+            .OrderBy(room => room.OpenTask)
+            .ToList();
+    }
+
+    /// <summary>The newest operations first; for one room, or for all rooms when the number is null.</summary>
+    public List<HistoryEntry> GetHistory(int? roomNumber)
+    {
+        return Rooms
+            .Where(room => roomNumber == null || room.Number == roomNumber)
+            .SelectMany(room => room.History)
+            .OrderByDescending(entry => entry.Time)
+            .ThenByDescending(entry => entry.Id)
+            .Take(200)
+            .ToList();
+    }
+
     // ----- Helpers -----
 
     private void Load()
