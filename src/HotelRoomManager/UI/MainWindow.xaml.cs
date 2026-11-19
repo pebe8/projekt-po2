@@ -22,6 +22,12 @@ public partial class MainWindow : Window
         UserName.Text = employee.FullName;
         UserRole.Text = employee.RoleName;
 
+        // Each role gets its own panels.
+        if (employee is Receptionist receptionist)
+        {
+            panels.Add(new FrontDeskPanel(service, receptionist, this));
+        }
+
         PanelList.ItemsSource = panels.Select(panel => panel.Title).ToList();
         PanelList.SelectedIndex = 0;
     }
