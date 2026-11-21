@@ -23,7 +23,11 @@ public partial class MainWindow : Window
         UserRole.Text = employee.RoleName;
 
         // Each role gets its own panels.
-        if (employee is Receptionist receptionist)
+        if (employee is Manager manager)
+        {
+            panels.Add(new RoomsPanel(service, manager, this));
+        }
+        else if (employee is Receptionist receptionist)
         {
             panels.Add(new FrontDeskPanel(service, receptionist, this));
         }
