@@ -1,0 +1,75 @@
+<UserControl x:Class="HotelRoomManager.UI.MyRoomsPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="3*" />
+            <RowDefinition Height="2*" />
+        </Grid.RowDefinitions>
+
+        <DockPanel Margin="0,0,0,16">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="StartButton" Content="Start cleaning" Style="{StaticResource PrimaryButton}" Click="Start_Click" />
+                    <Button x:Name="FinishButton" Content="Finish cleaning" Style="{StaticResource PrimaryButton}" Margin="0" Click="Finish_Click" />
+                </StackPanel>
+                <TextBlock Text="To clean, in working order" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" Margin="0" />
+            </DockPanel>
+
+            <!-- What the inspector asked to be put right, for a room that came back -->
+            <Border x:Name="ReworkBar" DockPanel.Dock="Bottom" Style="{StaticResource ErrorBar}" Margin="0,10,0,0" Visibility="Collapsed">
+                <TextBlock TextWrapping="Wrap">
+                    <Run Text="Sent back by quality control:" FontWeight="SemiBold" />
+                    <Run x:Name="ReworkText" />
+                </TextBlock>
+            </Border>
+
+            <DataGrid x:Name="QueueGrid" SelectionChanged="QueueGrid_SelectionChanged" CanUserSortColumns="False">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Room" Binding="{Binding Number}" FontWeight="SemiBold" Width="65" />
+                    <DataGridTextColumn Header="Type" Binding="{Binding Type}" Width="76" />
+                    <DataGridTemplateColumn Header="Status" Width="165">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <ContentControl Content="{Binding Status}" Style="{StaticResource BadgeHost}" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Header="Priority" Width="95">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <ContentControl Content="{Binding Priority}" Style="{StaticResource BadgeHost}" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="Estimate" Binding="{Binding Estimate}" Width="85" />
+                    <DataGridTextColumn Header="Expected to end" Binding="{Binding CleaningEnd, StringFormat=HH:mm}" Width="120" />
+                    <DataGridTextColumn Header="Planned check-in" Width="*"
+                                        Binding="{Binding PlannedCheckIn, StringFormat=dd.MM HH:mm, TargetNullValue=—}" />
+                    <DataGridTextColumn Header="" Binding="{Binding Risk}" Width="70"
+                                        Foreground="{StaticResource Danger}" FontWeight="SemiBold" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </DockPanel>
+
+        <DockPanel Grid.Row="1">
+            <TextBlock DockPanel.Dock="Top" Text="Finished today" Style="{StaticResource SectionTitle}" />
+
+            <!-- For information only: what happened to the rooms after cleaning -->
+            <DataGrid x:Name="FinishedGrid" CanUserSortColumns="False">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Room" Binding="{Binding Number}" FontWeight="SemiBold" Width="65" />
+                    <DataGridTextColumn Header="Type" Binding="{Binding Type}" Width="76" />
+                    <DataGridTextColumn Header="Finished at" Binding="{Binding FinishedAt, StringFormat=HH:mm}" Width="100" />
+                    <DataGridTemplateColumn Header="Room is now" Width="*">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <ContentControl Content="{Binding Status}" Style="{StaticResource BadgeHost}" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+        </DockPanel>
+    </Grid>
+</UserControl>
