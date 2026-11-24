@@ -120,6 +120,29 @@ public class HotelService : IDisposable
         db.SaveChanges();
     }
 
+    /// <summary>Moves the room one place earlier in its housekeeper's queue.</summary>
+    public void MoveEarlier(Room room, Manager manager)
+    {
+        CleaningTask task = GetQueuedTask(room);
+        GetQueue(task.Housekeeper!).MoveEarlier(task);
+        db.SaveChanges();
+    }
+
+    /// <summary>Moves the room one place later in its housekeeper's queue.</summary>
+    public void MoveLater(Room room, Manager manager)
+    {
+        CleaningTask task = GetQueuedTask(room);
+        GetQueue(task.Housekeeper!).MoveLater(task);
+        db.SaveChanges();
+    }
+
+    /// <summary>Puts a housekeeper's whole queue back into the hotel's order of work.</summary>
+    public void SortQueue(Housekeeper housekeeper, Manager manager)
+    {
+        GetQueue(housekeeper).Sort();
+        db.SaveChanges();
+    }
+
     // ----- Housekeeper -----
 
     /// <summary>Starts cleaning an assigned room. A housekeeper cleans one room at a time.</summary>
@@ -256,5 +279,16 @@ public class HotelService : IDisposable
         {
             GetQueue(task.Housekeeper).Place(task);
         }
+    }
+
+    private static CleaningTask GetQueuedTask(Room room)
+    {
+        CleaningTask? task = room.OpenTask;
+        if (task == null || !task.IsWaiting || task.Housekeeper == null)
+        {
+            throw new BusinessRuleException($"Room {room.Number} is not waiting in anyone's queue.");
+        }
+
+        return task;
     }
 }
