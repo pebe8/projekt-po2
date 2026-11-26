@@ -31,6 +31,10 @@ public partial class MainWindow : Window
         {
             panels.Add(new MyRoomsPanel(service, housekeeper, this));
         }
+        else if (employee is Inspector inspector)
+        {
+            panels.Add(new QualityControlPanel(service, inspector, this));
+        }
         else if (employee is Receptionist receptionist)
         {
             panels.Add(new FrontDeskPanel(service, receptionist, this));
