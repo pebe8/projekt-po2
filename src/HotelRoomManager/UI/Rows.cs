@@ -57,3 +57,42 @@ public class RoomRow
         Rework = task != null && task.IsRework ? "Re-cleaned" : "";
     }
 }
+
+/// <summary>One line of the team table: a housekeeper and how loaded they are.</summary>
+public class HousekeeperRow
+{
+    public Housekeeper Housekeeper { get; }
+
+    public string Name { get; }
+
+    public string NowCleaning { get; }
+
+    public int RoomsAhead { get; }
+
+    public Workload WorkAhead { get; }
+
+    public Workload Capacity { get; }
+
+    /// <summary>Remaining work as a fraction of the daily capacity (1.0 = a full day still ahead).</summary>
+    public double Load { get; }
+
+    public int FinishedToday { get; }
+
+    public int AtRisk { get; }
+
+    public HousekeeperRow(Housekeeper housekeeper, HotelService service)
+    {
+        WorkQueue queue = service.GetQueue(housekeeper);
+        DateTime now = DateTime.Now;
+
+        Housekeeper = housekeeper;
+        Name = housekeeper.FullName;
+        NowCleaning = queue.InProgress == null ? "—" : queue.InProgress.Room.Number.ToString();
+        RoomsAhead = queue.Count;
+        WorkAhead = queue.Remaining(now);
+        Capacity = housekeeper.DailyCapacity;
+        Load = WorkAhead / Capacity;
+        FinishedToday = service.GetFinishedToday(housekeeper).Count;
+        AtRisk = queue.Forecast(now).Count(forecast => forecast.IsAtRisk);
+    }
+}

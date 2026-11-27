@@ -1,0 +1,75 @@
+<UserControl x:Class="HotelRoomManager.UI.TeamPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <DataGrid x:Name="TeamGrid" SelectionChanged="TeamGrid_SelectionChanged" MaxHeight="230" Margin="0,0,0,16">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Housekeeper" Binding="{Binding Name}" FontWeight="SemiBold" Width="*" />
+                <DataGridTextColumn Header="Now cleaning" Binding="{Binding NowCleaning}" Width="110" />
+                <DataGridTextColumn Header="Rooms ahead" Binding="{Binding RoomsAhead}" Width="105" />
+                <DataGridTextColumn Header="Work ahead" Binding="{Binding WorkAhead}" SortMemberPath="WorkAhead.Minutes" Width="110" />
+                <DataGridTextColumn Header="Daily capacity" Binding="{Binding Capacity}" SortMemberPath="Capacity.Minutes" Width="115" />
+                <DataGridTemplateColumn Header="Load" SortMemberPath="Load" Width="190">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Width="44" TextAlignment="Right"
+                                           Text="{Binding Load, StringFormat={}{0:P0}}" />
+                                <ProgressBar Minimum="0" Maximum="1" Value="{Binding Load, Mode=OneWay}" Height="8"
+                                             Foreground="{StaticResource Accent}" Background="#E5E7EB" BorderThickness="0" />
+                            </DockPanel>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Finished today" Binding="{Binding FinishedToday}" Width="115" />
+                <DataGridTextColumn Header="At risk" Binding="{Binding AtRisk}" Width="75" />
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <DockPanel Grid.Row="1">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="EarlierButton" Content="Move earlier" Style="{StaticResource SecondaryButton}" Click="MoveEarlier_Click" />
+                    <Button x:Name="LaterButton" Content="Move later" Style="{StaticResource SecondaryButton}" Click="MoveLater_Click" />
+                    <Button x:Name="SortButton" Content="Sort by priority and check-in" Style="{StaticResource PrimaryButton}" Margin="0"
+                            Click="Sort_Click" />
+                </StackPanel>
+                <TextBlock x:Name="QueueTitle" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" Margin="0" />
+            </DockPanel>
+
+            <!-- The order of the rows is the working order, so the table itself must not re-sort them. -->
+            <DataGrid x:Name="QueueGrid" SelectionChanged="QueueGrid_SelectionChanged" CanUserSortColumns="False">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Room" Binding="{Binding Number}" FontWeight="SemiBold" Width="65" />
+                    <DataGridTextColumn Header="Type" Binding="{Binding Type}" Width="76" />
+                    <DataGridTemplateColumn Header="Status" Width="165">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <ContentControl Content="{Binding Status}" Style="{StaticResource BadgeHost}" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Header="Priority" Width="95">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <ContentControl Content="{Binding Priority}" Style="{StaticResource BadgeHost}" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="Estimate" Binding="{Binding Estimate}" Width="85" />
+                    <DataGridTextColumn Header="Starts" Binding="{Binding CleaningStart, StringFormat=HH:mm}" Width="80" />
+                    <DataGridTextColumn Header="Ends" Binding="{Binding CleaningEnd, StringFormat=HH:mm}" Width="80" />
+                    <DataGridTextColumn Header="Planned check-in" Width="*"
+                                        Binding="{Binding PlannedCheckIn, StringFormat=dd.MM HH:mm, TargetNullValue=—}" />
+                    <DataGridTextColumn Header="" Binding="{Binding Risk}" Width="70"
+                                        Foreground="{StaticResource Danger}" FontWeight="SemiBold" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </DockPanel>
+    </Grid>
+</UserControl>
