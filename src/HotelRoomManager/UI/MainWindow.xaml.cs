@@ -27,6 +27,7 @@ public partial class MainWindow : Window
         {
             panels.Add(new RoomsPanel(service, manager, this));
             panels.Add(new TeamPanel(service, manager, this));
+            panels.Add(new HistoryPanel(service, this));
         }
         else if (employee is Housekeeper housekeeper)
         {
