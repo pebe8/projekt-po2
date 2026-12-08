@@ -73,6 +73,16 @@ as `robert` check the next guest in → as `marta` read the room's history.
 - The tables are created from the classes on first start. After changing a class in `Model/`,
   delete `hotel.db` and start the program again.
 
+### Running without the SDK ("remote" run)
+
+Pushing a tag such as `v1.0.0` makes GitHub Actions publish a self-contained
+`HotelRoomManager-v1.0.0-win-x64.zip` on the repository's *Releases* page. Download, unzip and
+start `HotelRoomManager.exe`; nothing else needs to be installed. The same build can be made locally:
+
+```powershell
+dotnet publish src/HotelRoomManager -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+```
+
 ## Tests
 
 ```powershell
