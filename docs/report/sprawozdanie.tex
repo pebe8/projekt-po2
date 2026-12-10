@@ -1,0 +1,480 @@
+% Sprawozdanie z pracy projektowej - Programowanie obiektowe
+% Kompilacja: pdflatex sprawozdanie.tex (dwukrotnie, dla spisu treści)
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[polish]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+
+\lstset{
+  language=[Sharp]C,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{blue!60!black},
+  commentstyle=\color{green!40!black},
+  stringstyle=\color{red!60!black},
+  breaklines=true,
+  frame=single,
+  framesep=4pt,
+  columns=fullflexible,
+  showstringspaces=false,
+  tabsize=4
+}
+
+\newcommand{\plik}[1]{\texttt{\small #1}}
+\newcommand{\kod}[1]{\texttt{#1}}
+
+\title{HotelRoom Manager\\[4pt]
+\large Aplikacja desktopowa do zarządzania sprzątaniem\\ i dostępnością pokoi hotelowych\\[8pt]
+\normalsize Sprawozdanie z pracy projektowej --- Programowanie obiektowe}
+\author{Paweł Bielawski \and Marika Bronka}
+\date{Semestr zimowy 2026/27}
+
+\begin{document}
+\maketitle
+
+\noindent\textbf{Repozytorium:} \url{https://github.com/pebe8/projekt-po2}
+
+\tableofcontents
+\newpage
+
+% ---------------------------------------------------------------------------
+\section{Opis funkcjonalny systemu}
+
+HotelRoom Manager wspiera proces przygotowania pokoju hotelowego dla kolejnego gościa: od
+wymeldowania, przez sprzątanie i kontrolę jakości, do ponownego zameldowania. Z aplikacji
+korzystają cztery role, a każda widzi po zalogowaniu własny panel.
+
+\subsection{Cykl życia pokoju}
+
+Pokój ma zawsze dokładnie jeden z sześciu statusów. Status jest jedynym źródłem prawdy o tym,
+jakie operacje są w danej chwili dozwolone.
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}lllX@{}}
+\toprule
+Operacja & Kto & Ze statusu & Na status \\
+\midrule
+Wymeldowanie gościa & recepcjonista & Occupied & Needs cleaning (powstaje zadanie sprzątania) \\
+Przydział / cofnięcie przydziału & manager & Needs cleaning, Needs re-cleaning & bez zmiany \\
+Zmiana priorytetu & manager & dowolny z otwartym zadaniem & bez zmiany \\
+Rozpoczęcie sprzątania & przydzielona pokojowa & Needs cleaning, Needs re-cleaning & Cleaning in progress \\
+Zakończenie sprzątania i przekazanie do kontroli & ta sama pokojowa & Cleaning in progress & Awaiting inspection \\
+Zatwierdzenie & inspektor & Awaiting inspection & Ready for check-in \\
+Odrzucenie & inspektor & Awaiting inspection & Needs re-cleaning (nowe zadanie-poprawka) \\
+Zameldowanie gościa & recepcjonista & Ready for check-in & Occupied \\
+Planowane zameldowanie & recepcjonista & dowolny & bez zmiany \\
+Pilne zgłoszenie & recepcjonista & dowolny z otwartym zadaniem & bez zmiany (priorytet Urgent) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Panele}
+
+\begin{description}[leftmargin=0pt]
+\item[Panel recepcji (Front desk).] Lista wszystkich pokoi ze statusem, przypisaną pokojową,
+przewidywanym końcem sprzątania i planowaną godziną zameldowania; wyszukiwanie po numerze.
+Recepcjonista melduje i wymeldowuje gości, ustawia planowane zameldowanie oraz zgłasza pilną
+potrzebę przygotowania pokoju (termin i powód).
+\item[Panel managera.] Trzy widoki: \emph{Rooms} (przegląd pokoi, filtr po statusie, filtr
+,,nieprzydzielone'', przydział i zmiana pokojowej, priorytet), \emph{Team and work order}
+(obciążenie każdej pokojowej względem dziennej normy oraz układanie kolejności jej zadań:
+ręcznie albo jednym przyciskiem według reguł hotelu) i \emph{History} (historia operacji, także dla jednego pokoju).
+\item[Panel pokojowej (My rooms).] Pokoje do posprzątania w kolejności ustalonej przez managera,
+z priorytetem i przewidywanym końcem; pokojowa rozpoczyna i kończy sprzątanie, a zakończenie od
+razu przekazuje pokój do kontroli jakości. Przy pokoju odesłanym do poprawki widać uzasadnienie inspektora.
+\item[Panel kontroli jakości (Quality control).] Pokoje oczekujące na kontrolę od najpilniejszego,
+pięciopunktowa lista kontrolna, uwagi i uzasadnienie; zatwierdzenie albo odesłanie do ponownego
+sprzątania.
+\end{description}
+
+\subsection{Reguły biznesowe}
+
+\begin{itemize}
+\item Pokojowa sprząta jeden pokój naraz i tylko pokoje jej przydzielone.
+\item Zatwierdzenie wymaga zaliczenia wszystkich punktów listy kontrolnej; odrzucenie wymaga co
+najmniej jednego niezaliczonego punktu oraz uzasadnienia.
+\item Odrzucony pokój wraca do tej samej pokojowej, przed jej pozostałe zadania, jako krótsze
+zadanie-poprawka.
+\item Polityka kolejności: poprawki, potem wyższy priorytet, potem wcześniejsze planowane
+zameldowanie (pokoje bez terminu na końcu), potem starsze zadanie. Polityka ustawia zadanie w chwili
+przydziału i na żądanie managera; pomiędzy obowiązuje kolejność ustalona ręcznie.
+\item Prognoza: zadania pokojowej wykonują się po kolei, każde trwa tyle, ile wynosi norma dla typu
+pokoju. Pokój jest ,,zagrożony'', gdy przewidywany koniec sprzątania wypada po planowanym zameldowaniu.
+\item Każda operacja zmieniająca stan zapisuje wpis w historii (kto, kiedy, co, na którym pokoju).
+\item Aplikacja niczego nie robi sama: każda zmiana jest skutkiem jawnej akcji użytkownika.
+\end{itemize}
+
+Zakres jest demonstracyjny i nie obejmuje integracji z zewnętrznymi systemami hotelowymi.
+
+% ---------------------------------------------------------------------------
+\section{Opis technologiczny}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+Element & Rozwiązanie \\
+\midrule
+Język i platforma & C\#, .NET 10 (LTS) \\
+Interfejs graficzny & WPF, XAML, obsługa zdarzeń w plikach \emph{code-behind} \\
+Baza danych & SQLite (jeden plik lokalny \plik{hotel.db}) \\
+Dostęp do danych & Entity Framework Core 10 \\
+Testy & xUnit \\
+Kontrola wersji, CI & Git, GitHub, GitHub Actions \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Architektura}
+
+Aplikacja jest jednym projektem (\plik{src/HotelRoomManager}) podzielonym na trzy warstwy, którym
+odpowiadają katalogi i przestrzenie nazw:
+
+\begin{itemize}
+\item \textbf{Prezentacja --- \plik{UI/}.} Okno logowania, okno główne i sześć paneli (kontrolki
+użytkownika XAML z kodem obsługi zdarzeń). Warstwa nie zmienia pokoi bezpośrednio i nie zna bazy
+danych: każde kliknięcie wywołuje jedną metodę serwisu.
+\item \textbf{Logika biznesowa --- \plik{Model/} i \plik{Services/}.} Klasy modelu (\kod{Room},
+\kod{CleaningTask}, \kod{Inspection}, \kod{Employee}, \kod{WorkQueue}, \kod{Workload}) zawierają
+reguły. \kod{HotelService} udostępnia oknom wszystkie operacje: wywołuje metodę modelu, a potem
+zapisuje zmiany.
+\item \textbf{Dostęp do danych --- \plik{Data/}.} \kod{HotelDbContext} (Entity Framework Core,
+SQLite) oraz dane demonstracyjne (\kod{DemoData}).
+\end{itemize}
+
+Najważniejsze decyzje projektowe:
+
+\begin{itemize}
+\item Stan pokoju zmienia wyłącznie klasa \kod{Room}. Jej metody najpierw sprawdzają, czy operacja
+jest dozwolona, a na końcu dopisują wpis historii, więc nie da się zmienić statusu z pominięciem
+reguł ani bez śladu.
+\item Metody przyjmują konkretny typ pracownika (np. \kod{room.Approve(Inspector by, ...)}).
+Uprawnienia sprawdza więc kompilator: pokojowej nie da się przekazać tam, gdzie wymagany jest inspektor.
+\item Zadanie sprzątania (\kod{CleaningTask}) to jedno podejście do sprzątania; odrzucenie zamyka je
+i tworzy krótsze zadanie-poprawkę dla tej samej osoby.
+\item Odmowa wykonania operacji jest wyjątkiem (\kod{HotelException}). Okno główne przechwytuje go
+w jednym miejscu i pokazuje komunikat w czerwonym pasku, bez okien modalnych.
+\item Program działa synchronicznie i przez cały czas pracy używa jednego obiektu
+\kod{HotelDbContext}. Dane wczytuje raz, przy starcie; każda operacja kończy się wywołaniem
+\kod{SaveChanges()}.
+\item Tabele powstają z klas modelu przy pierwszym uruchomieniu (\kod{EnsureCreated}); wszystkie
+rodzaje pracowników trafiają do jednej tabeli z kolumną rozróżniającą.
+\end{itemize}
+
+Rozwiązanie zakłada pracę jednego użytkownika na jednym komputerze. Obsługa wielu stanowisk
+wymagałaby serwera bazy danych, krótko żyjących kontekstów i kontroli współbieżności.
+
+% ---------------------------------------------------------------------------
+\section{Podział obowiązków i odpowiedzialności w zespole}
+
+\begin{description}[leftmargin=0pt]
+\item[Paweł Bielawski --- logika biznesowa i model danych:] model domenowy, mechanizm statusów
+i priorytetów, proces sprzątania i kontroli jakości, kolejka pracy i prognoza, rejestrowanie
+historii operacji, warstwa dostępu do danych.
+\item[Marika Bronka --- interfejs użytkownika i warstwa prezentacji:] projekt interfejsu w WPF/XAML,
+okno logowania i okno główne, panele managera, pokojowej, kontroli jakości i recepcji, integracja
+interfejsu z logiką aplikacji.
+\item[Prace wspólne:] integracja modułów, testy, weryfikacja działania, prowadzenie repozytorium,
+dokumentacja, prezentacja.
+\end{description}
+
+% ---------------------------------------------------------------------------
+\section{Zagadnienia kwalifikacyjne}
+
+Ścieżki plików podano względem katalogu \plik{src/HotelRoomManager/}.
+
+\subsection{Hermetyzacja i enkapsulacja}
+
+\plik{Model/Room.cs}, \plik{Model/CleaningTask.cs}, \plik{Model/Inspection.cs}. Wszystkie
+właściwości mają prywatne settery, listy są prywatnymi polami udostępnianymi tylko do odczytu,
+a stan zmienia się wyłącznie metodami, które najpierw sprawdzają reguły.
+
+\begin{lstlisting}
+private readonly List<CleaningTask> tasks = new List<CleaningTask>();
+
+public RoomStatus Status { get; private set; }
+public IReadOnlyCollection<CleaningTask> Tasks => tasks;
+
+public void FinishCleaning(Housekeeper by, DateTime now)
+{
+    RequireStatus("finish cleaning", RoomStatus.Cleaning);
+    CleaningTask task = RequireOwnTask(by);
+
+    task.MarkFinished(now);
+    Status = RoomStatus.AwaitingInspection;
+    Record(by, OperationType.CleaningFinished,
+        "Cleaning finished; handed over to quality control.", now);
+}
+\end{lstlisting}
+
+\subsection{Konstruktory}
+
+Konstruktory sprawdzają argumenty, więc obiekt nie może powstać w niepoprawnym stanie: \kod{Room}
+(numer dodatni), \kod{Employee} (imię, nazwisko, login), \kod{Housekeeper} (dodatnia norma dzienna),
+\kod{Workload} (wartość nieujemna), \kod{Inspection} (kompletna lista kontrolna). Klasy pochodne
+wywołują konstruktor bazowy przez \kod{: base(...)}. \kod{CleaningTask} ma dwa konstruktory
+o różnym przeznaczeniu: pierwsze sprzątanie i poprawka po odrzuceniu. Prywatne konstruktory
+bezparametrowe są potrzebne Entity Framework do odtwarzania obiektów z bazy.
+
+\begin{lstlisting}
+public Housekeeper(string firstName, string lastName, string login, string passwordHash,
+    int dailyCapacityMinutes = StandardDailyMinutes)
+    : base(firstName, lastName, login, passwordHash)
+{
+    if (dailyCapacityMinutes <= 0)
+    {
+        throw new ArgumentOutOfRangeException(nameof(dailyCapacityMinutes),
+            "The daily capacity must be positive.");
+    }
+
+    DailyCapacityMinutes = dailyCapacityMinutes;
+}
+\end{lstlisting}
+
+\subsection{Dziedziczenie pojedyncze}
+
+\begin{itemize}
+\item \kod{Employee} $\rightarrow$ \kod{Manager}, \kod{Housekeeper}, \kod{Inspector},
+\kod{Receptionist} (\plik{Model/Employee.cs}); w bazie jedna tabela z kolumną rozróżniającą.
+\item \kod{HotelException} $\rightarrow$ \kod{InvalidRoomStateException},
+\kod{BusinessRuleException}, \kod{AccessDeniedException} (\plik{Model/Exceptions.cs}).
+\item \kod{HotelDbContext} dziedziczy po \kod{DbContext}, a okna i panele po klasach WPF
+(\kod{Window}, \kod{UserControl}).
+\end{itemize}
+
+\subsection{Dziedziczenie wielokrotne}
+
+Język C\# \textbf{nie udostępnia} dziedziczenia wielokrotnego klas: klasa ma dokładnie jedną klasę
+bazową. Jest to świadoma decyzja projektantów języka, która eliminuje problem ,,rombu'', czyli
+niejednoznaczność, gdy dwie klasy bazowe dostarczają ten sam składnik lub stan. Mechanizmem
+najbliższym jest implementacja wielu interfejsów. W projekcie występuje on w dwóch miejscach:
+
+\begin{lstlisting}
+public struct Workload : IComparable<Workload>, IEquatable<Workload>
+
+public partial class RoomsPanel : UserControl, IPanel
+\end{lstlisting}
+
+\kod{Workload} realizuje dwa standardowe kontrakty (porównywanie i równość), a każdy panel ma
+klasę bazową z WPF i dodatkowo realizuje nasz interfejs \kod{IPanel}.
+
+\subsection{Interfejsy}
+
+Własny interfejs \plik{UI/IPanel.cs} opisuje to, czego okno główne potrzebuje od każdego panelu:
+tytuł do menu i metodę odświeżania. Implementuje go sześć paneli. Klasy modelu implementują też
+interfejsy standardowe: \kod{CleaningTask : IComparable<CleaningTask>} (kolejność pracy, z której
+korzystają \kod{List.Sort()} i \kod{OrderBy}), \kod{Workload : IComparable<Workload>,
+IEquatable<Workload>}, \kod{HotelService : IDisposable}.
+
+\begin{lstlisting}
+public interface IPanel
+{
+    string Title { get; }
+
+    void Refresh();
+}
+\end{lstlisting}
+
+\subsection{Klasy i metody abstrakcyjne}
+
+\kod{Employee} jest klasą abstrakcyjną z abstrakcyjną właściwością \kod{RoleName},
+a \kod{HotelException} klasą abstrakcyjną z abstrakcyjną właściwością \kod{Title}. Nie da się
+utworzyć ,,pracownika bez roli'' ani ,,błędu bez rodzaju'', a każda klasa pochodna musi dostarczyć
+brakujący składnik.
+
+\begin{lstlisting}
+public abstract class Employee
+{
+    public abstract string RoleName { get; }
+    ...
+}
+
+public class Inspector : Employee
+{
+    public override string RoleName => "Quality inspector";
+    ...
+}
+\end{lstlisting}
+
+\subsection{Polimorfizm i przesłanianie metod}
+
+\begin{itemize}
+\item \kod{MainWindow} przechowuje panele jako \kod{List<IPanel>} i wywołuje \kod{Refresh()}, nie
+wiedząc, z którym panelem ma do czynienia.
+\item Okno pokazuje \kod{employee.RoleName} oraz \kod{exception.Title}; obie właściwości są
+przesłonięte w klasach pochodnych, więc ten sam kod daje różny wynik zależnie od typu obiektu.
+\item \kod{Workload.ToString()}, \kod{Workload.Equals()} i \kod{Option<T>.ToString()} przesłaniają
+metody klasy \kod{object}; \kod{HotelDbContext} przesłania \kod{OnConfiguring} i \kod{OnModelCreating}.
+\end{itemize}
+
+\subsection{Kompozycja i agregacja}
+
+\textbf{Kompozycja:} \kod{Room} sam tworzy i posiada swoje \kod{CleaningTask} oraz
+\kod{HistoryEntry}, zadanie posiada \kod{Inspection}, a kontrola swoje \kod{ChecklistItem}. Części
+powstają wewnątrz całości i nie istnieją bez niej. \textbf{Agregacja:} zadanie jedynie wskazuje
+\kod{Housekeeper}, który istnieje niezależnie; \kod{WorkQueue} układa zadania należące do pokoi,
+ale ich nie posiada.
+
+\subsection{Funkcje anonimowe}
+
+Każda procedura obsługi przycisku przekazuje operację do \kod{MainWindow.Run} jako wyrażenie
+lambda; lambdy występują też w zapytaniach LINQ w \plik{Services/HotelService.cs} i w panelach.
+
+\begin{lstlisting}
+window.Run(
+    () => service.Assign(room, housekeeper.Value, manager),
+    $"Room {room.Number} assigned to {housekeeper.Value.FullName}.");
+
+return Rooms
+    .Where(room => room.Status == RoomStatus.AwaitingInspection)
+    .OrderBy(room => room.OpenTask)
+    .ToList();
+\end{lstlisting}
+
+\subsection{Wyjątki}
+
+Własna hierarchia znajduje się w \plik{Model/Exceptions.cs}. Wyjątki zgłasza model (np.
+\kod{InvalidRoomStateException} przy operacji niedozwolonej w danym statusie), a przechwytuje je
+jedno miejsce w warstwie prezentacji, \kod{MainWindow.Run}:
+
+\begin{lstlisting}
+try
+{
+    operation();
+}
+catch (HotelException exception)
+{
+    ShowError(exception.Title, exception.Message);
+    return;
+}
+\end{lstlisting}
+
+Konstruktory zgłaszają wyjątki standardowe (\kod{ArgumentException},
+\kod{ArgumentOutOfRangeException}). \plik{App.xaml.cs} przechwytuje nieudane otwarcie bazy danych
+i zawiera globalną obsługę błędów nieoczekiwanych, dzięki której program informuje użytkownika
+zamiast się zamknąć.
+
+\subsection{Refleksja}
+
+\plik{Model/Labels.cs}. Wartości typów wyliczeniowych mają własny atrybut \kod{[Label("...")]}
+z tekstem dla użytkownika. Metoda \kod{EnumLabels.Get} odczytuje go w czasie działania programu za
+pomocą refleksji; stąd pochodzą wszystkie nazwy statusów, priorytetów i operacji na ekranie.
+
+\begin{lstlisting}
+public static string Get<TEnum>(TEnum value) where TEnum : struct, Enum
+{
+    FieldInfo? field = typeof(TEnum).GetField(value.ToString());
+    LabelAttribute? label = field?.GetCustomAttribute<LabelAttribute>();
+
+    return label == null ? value.ToString() : label.Text;
+}
+\end{lstlisting}
+
+\subsection{Przeciążanie operatorów}
+
+\plik{Model/Workload.cs} --- ilość pracy w minutach. Zdefiniowano operatory używane przez kolejkę
+i prognozę: \kod{+}, \kod{-} (nie schodzi poniżej zera), \kod{<}, \kod{>}, \kod{==}, \kod{!=},
+\kod{Workload / Workload} (obciążenie względem normy) oraz \kod{DateTime + Workload} (przewidywany
+koniec).
+
+\begin{lstlisting}
+public static DateTime operator +(DateTime start, Workload work)
+{
+    return start.AddMinutes(work.Minutes);
+}
+
+// WorkQueue.Forecast:
+DateTime end = freeAt + task.Estimate;
+\end{lstlisting}
+
+\subsection{Elementy statyczne}
+
+Klasy statyczne \kod{CleaningNorms} (normy czasu sprzątania), \kod{EnumLabels},
+\kod{PasswordHasher} i \kod{DemoData}; pole statyczne \kod{Workload.Zero}; stałe
+\kod{Housekeeper.StandardDailyMinutes} i \kod{DemoData.Password}; statyczne metody fabryczne
+\kod{Badge.For(...)}.
+
+\subsection{Typy generyczne}
+
+\begin{itemize}
+\item Własna klasa generyczna \kod{Option<T>} (\plik{UI/Option.cs}) --- pozycja listy rozwijanej
+z wartością i etykietą; ta sama klasa obsługuje statusy, priorytety i pokojowe.
+\item Metoda generyczna \kod{EnumLabels.Get<TEnum>() where TEnum : struct, Enum} działa dla każdego
+typu wyliczeniowego.
+\item Metoda generyczna \kod{HotelService.GetEmployees<T>() where T : Employee} zwraca pracowników
+wybranego rodzaju, np. \kod{GetEmployees<Housekeeper>()}.
+\end{itemize}
+
+% ---------------------------------------------------------------------------
+\section{Instrukcja uruchomienia}
+
+\subsection{Uruchomienie lokalne}
+
+Wymagania: Windows 10 lub 11 oraz .NET 10 SDK.
+
+\begin{lstlisting}[language=bash]
+git clone https://github.com/pebe8/projekt-po2.git
+cd projekt-po2
+dotnet run --project src/HotelRoomManager
+\end{lstlisting}
+
+Przy pierwszym uruchomieniu aplikacja tworzy obok pliku programu bazę \plik{hotel.db} z danymi
+demonstracyjnymi. Konta: \kod{robert} (recepcja), \kod{marta} (manager), \kod{anna}, \kod{beata},
+\kod{celina}, \kod{dorota} (pokojowe), \kod{irena} (inspektor); hasło do wszystkich: \kod{hotel123}.
+Przycisk \emph{Reset demo data} w oknie logowania przywraca dane początkowe. Testy uruchamia
+polecenie \kod{dotnet test}.
+
+\subsection{Uruchomienie zdalne}
+
+Aplikacja desktopowa jest dystrybuowana jako gotowy plik wykonywalny. Wypchnięcie znacznika wersji
+(np. \kod{v1.0.0}) uruchamia przepływ GitHub Actions (\plik{.github/workflows/ci.yml}), który buduje
+projekt, wykonuje testy i publikuje na stronie \emph{Releases} repozytorium archiwum
+\plik{HotelRoomManager-v1.0.0-win-x64.zip}. Archiwum zawiera samodzielny plik
+\plik{HotelRoomManager.exe}; po rozpakowaniu uruchamia się go bez instalowania .NET.
+
+% ---------------------------------------------------------------------------
+\section{Wnioski projektowe}
+
+\subsection{Paweł Bielawski}
+
+Najwięcej czasu zajęło mi ustalenie, w którym miejscu mają być sprawdzane reguły hotelu.
+Ostatecznie status pokoju zmienia się tylko przez metody klasy \kod{Room}, a każda metoda przyjmuje
+konkretny typ pracownika (na przykład \kod{Approve} wymaga obiektu \kod{Inspector}). Dzięki temu
+części błędów nie da się nawet skompilować, a model można było przetestować bez bazy danych
+i bez okien.
+
+Kłopotliwe było połączenie hermetyzacji z Entity Framework Core. Prywatne settery i prywatne listy
+wymagały dodania prywatnych konstruktorów bezparametrowych, a ponieważ tabele powstają przez
+\kod{EnsureCreated}, po każdej zmianie klasy modelu trzeba było usuwać plik bazy. W większym
+projekcie lepiej od początku użyć migracji.
+
+Przeciążanie operatorów w \kod{Workload} wyglądało na początku na sztukę dla sztuki, ale zapis
+\kod{now + task.Estimate} w prognozie kolejki czyta się lepiej niż ręczne dodawanie minut.
+Testy \kod{HotelService} na prawdziwym pliku SQLite sprawdzają coś, czego same testy modelu
+nie pokażą: że zapisany stan hotelu da się potem odczytać w tej samej postaci.
+
+\subsection{Marika Bronka}
+
+W części interfejsu najbardziej opłaciły się dwie decyzje podjęte na początku. Pierwsza to wspólny
+plik \plik{UI/Styles.xaml}: kolory, przyciski i tabele są opisane raz, więc wszystkie panele
+wyglądają tak samo, a poprawkę wyglądu robi się w jednym miejscu. Druga to interfejs \kod{IPanel}.
+Okno główne trzyma listę paneli i nie musi wiedzieć, który z nich jest wyświetlany, a dodanie
+kolejnego panelu sprowadza się do jednej linijki w konstruktorze \kod{MainWindow}.
+
+Sprawdziła się też obsługa błędów w jednym miejscu. Panele przekazują operację jako wyrażenie
+lambda do metody \kod{MainWindow.Run}, która łapie \kod{HotelException} i pokazuje komunikat,
+więc w samych panelach nie ma ani jednego bloku \kod{try}/\kod{catch}.
+
+Zostaliśmy przy plikach \emph{code-behind} zamiast wzorca MVVM. Przy tej wielkości aplikacji to
+wystarcza i kod łatwo prześledzić, ale w panelach powtarza się kod odświeżania tabel i przy większej
+liczbie ekranów warto byłoby go wydzielić. Z rzeczy organizacyjnych: wczesne ustalenie, jakie metody
+ma mieć \kod{HotelService}, pozwoliło pracować nad interfejsem i logiką równolegle.
+
+\end{document}
